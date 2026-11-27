@@ -471,7 +471,9 @@ extern "C"
 		// The console's Mii resource: firmware, the four files of its system
 		// title, each mounted under its name. With "none" there is none, as
 		// on a console without it.
-		if (wbx_setting_str("mii_resource", value, sizeof value) < 0 || !strcmp(value, "console"))
+		// The setting's default is "none" (owner, 2026-11-27, issue 667); the
+		// engine always passes it, so a missing value is only a bare run.
+		if (wbx_setting_str("mii_resource", value, sizeof value) >= 0 && !strcmp(value, "console"))
 		{
 			for (const char* file : kMiiResource)
 			{

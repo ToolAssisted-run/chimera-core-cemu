@@ -590,6 +590,24 @@ else
 	fi
 fi
 
+# The Mii Resource setting's default is none (owner, 2026-11-27, issue 667), so
+# a new project asks for no Mii files, and the four files are still required
+# when the setting is the console's. Read from the package's own config.
+mii_cfg="$(python3 - "$here/waterbox.config" <<'PYMII'
+import json, sys
+c = json.load(open(sys.argv[1]))
+d = [s["default"] for s in c["settings"] if s["name"] == "mii_resource"]
+f = [x for x in c["firmware"] if x["name"].startswith("FFLRes")]
+ok = d == ["none"] and len(f) == 4 and all(x["requiredWhen"] == {"setting": "mii_resource", "is": "console"} for x in f)
+print("ok" if ok else "bad default=%s files=%d" % (d, len(f)))
+PYMII
+)"
+if [ "$mii_cfg" = ok ]; then
+	report "config:mii-default" PASS "Mii Resource defaults to none; the four Mii files are required only with the console's"
+else
+	report "config:mii-default" FAIL "$mii_cfg"
+fi
+
 # The console's Mii resource as firmware: the mii program (tests/homebrew
 # /mii, in mii.wua) reads the four files of the Mii resource title where a
 # console keeps them and keeps their sizes and a hash of their bytes. Given

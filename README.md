@@ -24,9 +24,9 @@ computer's graphics card.
 - For a NUS zip, the Wii U common key, as a file of its 16 bytes, given as
   firmware. The core carries no Nintendo key; a .wua needs none.
 - The console's Mii resource, the four files of its system title
-  0005001b-10056000, given as firmware (the Mii Resource setting's default).
-  The setting can go without them, and a game that draws Miis may then stop:
-  New Super Mario Bros. U does, after its title screen.
+  0005001b-10056000, given as firmware, needed only when the Mii Resource setting is set to the
+  console's (it is set to none by default). Without them a game that draws
+  Miis may stop: New Super Mario Bros. U does, after its title screen.
 - Optionally, the console's four shared fonts, as firmware: Cemu's copies or
   the console's own (system title 0005001b-10042400). Without them, the
   default, games are given Cemu's free stand-in font (Lato).

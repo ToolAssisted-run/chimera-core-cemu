@@ -992,7 +992,7 @@ through the game's code next to its Mii library code (found with a
 breakpoint on FSOpenFile for that file).
 
 Owner's decision (user-decided, 2026-11-03): a setting, Mii Resource: the
-console's (the default; the files as firmware, pinned by SHA-1, needed only
+console's (the default until 2026-11-27; see the end of this section; the files as firmware, pinned by SHA-1, needed only
 with that value) or none. The core grafts the files where a console keeps
 them (mlc01/sys/title/0005001b/10056000/content) and the runners take them
 with `--mii <folder>`.
@@ -1597,3 +1597,23 @@ file changes, so packs added after the game do not show their choices there
 until the project is opened and its settings grid is used (Chimera
 docs/new-core.md has no rule for this; see the pull request).
 
+
+## Mii Resource now defaults to none (user-decided, 2026-11-27, issue 667)
+
+The Mii Resource setting's default is now none; it was the console's (the
+owner's choice of 2026-11-03). A new project then asks for none of the four
+Mii files, so a game can be started without firmware of the console's. Choosing
+the console's still requires the four files, as before: each firmware entry is
+required when mii_resource is the console's. The file waterbox.config is written
+by hand (no generator), so it was changed there, and the driver treats a value
+that is absent as none too (the engine always passes the default, so this only
+matters for a bare run).
+
+Existing projects: the creation window records every setting at its value in the
+project (docs/project.md of Chimera, 2026-10-18), so a project made with the old
+default keeps "console". Only a project written by hand or through the MCP
+server with the value left out would now open as none, which changes the
+machine for such a movie; it needs "mii_resource": "console" added.
+
+Tested: the new test config:mii-default in waterbox/run-gate.sh (broken on
+purpose once: with the default put back to console it fails).
