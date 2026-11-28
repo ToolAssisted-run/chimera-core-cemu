@@ -8,6 +8,8 @@
 // state carries it.
 #include "chimera_input.h"
 
+#include "imgui.h"
+
 #include "Cafe/OS/libs/vpad/vpad.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 
@@ -27,6 +29,15 @@ namespace
 	// where the screen was last touched: a game may read it after the touch
 	// ended (upstream keeps it for NGDK games)
 	uint16 s_lastTouchX = 0, s_lastTouchY = 0;
+
+	// What the imgui windows Cemu draws over the picture (the software
+	// keyboard) read: a pointer and buttons for each of the two imgui
+	// contexts, index 0 the TV's and 1 the GamePad's. A button pressed and
+	// let go between two imgui frames (the game draws every second frame)
+	// is kept for the next one, for this frame and the one before it.
+	uint64_t s_newlyPressed[2] = {0, 0}, s_newlyPressedBefore[2] = {0, 0};
+	bool s_imguiTouching[2] = {false, false};
+	float s_imguiX[2] = {0, 0}, s_imguiY[2] = {0, 0};
 
 	// the console's buttons (VPAD_BUTTON_*)
 	enum : uint32
@@ -88,6 +99,11 @@ namespace chimera
 {
 	void SetPadButtons(uint64_t mask)
 	{
+		for (int i = 0; i < 2; i++)
+		{
+			s_newlyPressedBefore[i] = s_newlyPressed[i];
+			s_newlyPressed[i] = mask & ~s_buttons;
+		}
 		s_buttons = mask;
 	}
 
@@ -219,4 +235,71 @@ void chimera_gamepad_read(VPADStatus_t& status, const BtnRepeat& repeat)
 	status.dir.y = {0, 1, 0};
 	status.dir.z = {0, 0, 1};
 	status.accXY = {1.0f, 0.0f};
+}
+
+// What Cemu's imgui windows (the software keyboard the game asks for) are
+// given, in place of the host's mouse and controller (patch 0009). The touch
+// screen is the mouse: a touch on the TV's part of the picture is a click in
+// the TV's imgui context, one on the GamePad's part a click in the GamePad's.
+// The GamePad's buttons move through the keys and press them, in one context
+// only (a press in both would type every letter twice): A presses the key
+// the D-pad or the left stick has moved to, B is the backspace key, Plus the
+// return key.
+void chimera_imgui_input(bool mainWindow, ImGuiIO& io)
+{
+	using namespace chimera;
+	const int ctx = mainWindow ? 0 : 1;
+	const uint64_t newly = s_newlyPressed[ctx] | s_newlyPressedBefore[ctx];
+	s_newlyPressed[ctx] = s_newlyPressedBefore[ctx] = 0;
+	const auto pressed = [&](int button) { return Held(button) || ((newly >> button) & 1); };
+
+	io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+
+	// the pointer: where the touch is in this context's screen
+	bool touching = false;
+	if (pressed(kPadTouch))
+	{
+		int w, h, x0, y0;
+		PictureSize(w, h);
+		GamePadArea(x0, y0);
+		double px = (double)s_axes[kAxisTouchX] * w / 65536.0;
+		double py = (double)s_axes[kAxisTouchY] * h / 65536.0;
+		if (!mainWindow)
+		{
+			px -= x0;
+			py -= y0;
+		}
+		const bool shown = mainWindow ? s_screens != Screens::GamePad : ShowsGamePad();
+		const int sw = mainWindow ? 1280 : kPadWidth, sh = mainWindow ? 720 : kPadHeight;
+		if (shown && px >= 0 && py >= 0 && px < sw && py < sh)
+		{
+			touching = true;
+			s_imguiX[ctx] = (float)px;
+			s_imguiY[ctx] = (float)py;
+		}
+	}
+	// after a touch the pointer stays one more frame, where it was: a key
+	// is pressed when the pointer lets go over it
+	io.MousePos = (touching || s_imguiTouching[ctx]) ? ImVec2(s_imguiX[ctx], s_imguiY[ctx]) : ImVec2(-FLT_MAX, -FLT_MAX);
+	io.MouseDown[0] = touching;
+	s_imguiTouching[ctx] = touching;
+
+	// the buttons: in the TV's context, or the GamePad's when that is all
+	// the picture shows
+	const bool navigates = ctx == (s_screens == Screens::GamePad ? 1 : 0);
+	for (float& input : io.NavInputs)
+		input = 0.0f;
+	if (navigates)
+	{
+		const float lx = Stick(kAxisLeftX), ly = Stick(kAxisLeftY);
+		io.NavInputs[ImGuiNavInput_Activate] = pressed(kPadA) ? 1.0f : 0.0f;
+		// backspace and return are typed at every frame they are read in:
+		// once for a press
+		io.NavInputs[ImGuiNavInput_Cancel] = ((newly >> kPadB) & 1) ? 1.0f : 0.0f;
+		io.NavInputs[ImGuiNavInput_Input] = ((newly >> kPadPlus) & 1) ? 1.0f : 0.0f;
+		io.NavInputs[ImGuiNavInput_DpadLeft] = (pressed(kPadLeft) || lx <= -0.5f) ? 1.0f : 0.0f;
+		io.NavInputs[ImGuiNavInput_DpadRight] = (pressed(kPadRight) || lx >= 0.5f) ? 1.0f : 0.0f;
+		io.NavInputs[ImGuiNavInput_DpadUp] = (pressed(kPadUp) || ly >= 0.5f) ? 1.0f : 0.0f;
+		io.NavInputs[ImGuiNavInput_DpadDown] = (pressed(kPadDown) || ly <= -0.5f) ? 1.0f : 0.0f;
+	}
 }

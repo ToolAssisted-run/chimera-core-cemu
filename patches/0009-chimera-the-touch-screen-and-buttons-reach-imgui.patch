@@ -1,0 +1,29 @@
+diff --git a/src/imgui/imgui_extension.cpp b/src/imgui/imgui_extension.cpp
+index eb0e31e..34f17be 100644
+--- a/src/imgui/imgui_extension.cpp
++++ b/src/imgui/imgui_extension.cpp
+@@ -123,6 +123,10 @@ ImFont* ImGui_GetFont(float size)
+ 	return nullptr; // will create the font in next precache call
+ }
+ 
++#if defined(CHIMERA)
++void chimera_imgui_input(bool mainWindow, ImGuiIO& io);
++#endif
++
+ void ImGui_UpdateWindowInformation(bool mainWindow)
+ {
+ 	static std::map<uint32, ImGuiKey> keyboard_mapping;
+@@ -131,6 +135,13 @@ void ImGui_UpdateWindowInformation(bool mainWindow)
+ 	ImGuiIO& io = ImGui::GetIO();
+ 	io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
+ 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
++#if defined(CHIMERA)
++	// chimera: the touch screen is the mouse and the GamePad's buttons are the
++	// controller; there is no host window or input manager here
++	// (waterbox/driver/cemu/gamepad.cpp)
++	chimera_imgui_input(mainWindow, io);
++	return;
++#endif
+ #if BOOST_OS_WINDOWS
+ 	io.ImeWindowHandle = mainWindow ? windowInfo.window_main.surface : windowInfo.window_pad.surface;
+ #else

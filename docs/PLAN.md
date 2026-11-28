@@ -478,8 +478,13 @@ native code changed and the sandbox not rebuilt (`input:sandbox`).
 
 **Not established**: a game. What the GamePad's screen shows in a game that
 draws it with GX2 (the homebrew programs draw both screens with OSScreen).
-The software keyboard (swkbd), which upstream draws with imgui and types
-with the host's keyboard: not reachable from the frame's input.
+The software keyboard (swkbd) is drawn by upstream with imgui and read the
+host's mouse and controller. Patch 0009 gives imgui the frame's input: the
+touch screen is the mouse (a touch on the TV's part or the GamePad's part
+clicks there), the D-pad or left stick moves between keys, A presses the key,
+B is backspace and Plus is return. Tried in The Wind Waker HD's name entry
+(2026-11-28): touches type letters; the D-pad and A move to and press keys.
+No automatic test holds this (it needs a game).
 
 ## M3: the package, the console's fonts, the game's files (2026-11-03)
 
