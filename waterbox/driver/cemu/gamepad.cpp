@@ -10,6 +10,9 @@
 
 #include "imgui.h"
 
+#include "input/InputManager.h"
+#include "input/emulated/ProController.h"
+
 #include "Cafe/OS/libs/vpad/vpad.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 
@@ -21,6 +24,7 @@ namespace
 	int32_t s_axes[kPadAxisCount] = {0, 0, 0, 0, 32768, 32768};
 	bool s_read = false;
 	Screens s_screens = Screens::Both;
+	Controller s_controller = Controller::GamePad;
 
 	// what the console was told last: VPAD's trig and release are the change
 	// from it, and the repeat counts from when it changed
@@ -175,13 +179,16 @@ void chimera_gamepad_read(VPADStatus_t& status, const BtnRepeat& repeat)
 	s_read = true;
 	chimera_input_polled();
 
+	// with a Pro Controller the GamePad lies untouched: no button, the sticks
+	// at rest, no touch
+	const bool idle = s_controller == Controller::Pro;
 	uint32 hold = 0;
 	for (int i = 0; i < kPadButtonCount; i++)
-		if (Held(i))
+		if (!idle && Held(i))
 			hold |= kButtonFlags[i];
 
-	const float lx = Stick(kAxisLeftX), ly = Stick(kAxisLeftY);
-	const float rx = Stick(kAxisRightX), ry = Stick(kAxisRightY);
+	const float lx = idle ? 0.0f : Stick(kAxisLeftX), ly = idle ? 0.0f : Stick(kAxisLeftY);
+	const float rx = idle ? 0.0f : Stick(kAxisRightX), ry = idle ? 0.0f : Stick(kAxisRightY);
 	status.leftStick.x = lx;
 	status.leftStick.y = ly;
 	status.rightStick.x = rx;
@@ -211,7 +218,7 @@ void chimera_gamepad_read(VPADStatus_t& status, const BtnRepeat& repeat)
 	status.tpData.validity = kTpInvalid;
 	status.tpData.x = s_lastTouchX;
 	status.tpData.y = s_lastTouchY;
-	if (Held(kPadTouch) && ShowsGamePad())
+	if (!idle && Held(kPadTouch) && ShowsGamePad())
 	{
 		int w, h, x0, y0;
 		chimera::PictureSize(w, h);
@@ -301,5 +308,62 @@ void chimera_imgui_input(bool mainWindow, ImGuiIO& io)
 		io.NavInputs[ImGuiNavInput_DpadRight] = (pressed(kPadRight) || lx >= 0.5f) ? 1.0f : 0.0f;
 		io.NavInputs[ImGuiNavInput_DpadUp] = (pressed(kPadUp) || ly >= 0.5f) ? 1.0f : 0.0f;
 		io.NavInputs[ImGuiNavInput_DpadDown] = (pressed(kPadDown) || ly <= -0.5f) ? 1.0f : 0.0f;
+	}
+}
+
+// The Wii U Pro Controller (the controller setting's "pro"): upstream's
+// ProController, with its sticks, triggers and Home read from the frame's
+// controls instead of a host controller's mappings. Its buttons reach the
+// console through chimera_pro_hold (patch 0010), which upstream's WPADRead
+// and KPADRead call in place of the mappings; KPADRead's repeat counts on the
+// machine's clock there. It is player 0, the first Wii Remote channel.
+namespace
+{
+	class ChimeraProController final : public ProController
+	{
+	public:
+		ChimeraProController() : ProController(0) {}
+		glm::vec2 get_axis() const override { return {Stick(kAxisLeftX), Stick(kAxisLeftY)}; }
+		glm::vec2 get_rotation() const override { return {Stick(kAxisRightX), Stick(kAxisRightY)}; }
+		glm::vec2 get_trigger() const override { return {Held(kPadZL) ? 1.0f : 0.0f, Held(kPadZR) ? 1.0f : 0.0f}; }
+		bool is_home_down() const override { return Held(kPadHome); }
+	};
+
+	// the frame's buttons, in the package's order, as upstream's Pro
+	// Controller names them
+	constexpr uint32 kProIds[kPadStickR + 1] = {
+		ProController::kButtonId_Up, ProController::kButtonId_Down, ProController::kButtonId_Left, ProController::kButtonId_Right,
+		ProController::kButtonId_A, ProController::kButtonId_B, ProController::kButtonId_X, ProController::kButtonId_Y,
+		ProController::kButtonId_L, ProController::kButtonId_R, ProController::kButtonId_ZL, ProController::kButtonId_ZR,
+		ProController::kButtonId_Plus, ProController::kButtonId_Minus, ProController::kButtonId_Home,
+		ProController::kButtonId_StickL, ProController::kButtonId_StickR,
+	};
+}
+
+// What upstream's mappings loop gives: each held button's flag in the data
+// format the game asked for.
+uint32 chimera_pro_hold(const WPADController& controller, WPADDataFormat format)
+{
+	s_read = true;
+	chimera_input_polled();
+	uint32 hold = 0;
+	for (int i = 0; i <= kPadStickR; i++)
+		if (Held(i))
+			hold |= controller.get_emulated_button_flag(format, kProIds[i]);
+	return hold;
+}
+
+namespace chimera
+{
+	void SetController(Controller controller)
+	{
+		s_controller = controller;
+		if (controller == Controller::Pro)
+			InputManager::instance().set_controller(std::make_shared<ChimeraProController>());
+	}
+
+	Controller GetController()
+	{
+		return s_controller;
 	}
 }

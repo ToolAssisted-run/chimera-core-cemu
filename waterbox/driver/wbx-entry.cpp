@@ -419,6 +419,17 @@ extern "C"
 			g_error = std::string("setting.screens.unknown\x1f") + value;
 			return 0;
 		}
+		// the controller: the GamePad, or a Pro Controller with the GamePad
+		// lying untouched (issue 668 of Chimera)
+		if (wbx_setting_str("controller", value, sizeof value) < 0 || !strcmp(value, "gamepad"))
+			chimera::SetController(chimera::Controller::GamePad);
+		else if (!strcmp(value, "pro"))
+			chimera::SetController(chimera::Controller::Pro);
+		else
+		{
+			g_error = std::string("setting.controller.unknown\x1f") + value;
+			return 0;
+		}
 		// the renderer: Cemu's OpenGL on the host's card, through the GPU
 		// bridge, the one there is (its value ends in -hw, which is what makes
 		// Chimera's window give the bridge)

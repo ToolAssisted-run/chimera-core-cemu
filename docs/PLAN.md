@@ -1622,3 +1622,37 @@ machine for such a movie; it needs "mii_resource": "console" added.
 
 Tested: the new test config:mii-default in waterbox/run-gate.sh (broken on
 purpose once: with the default put back to console it fails).
+
+## The Wii U Pro Controller (user-decided, 2026-11-28, Chimera issue 668)
+
+A setting, Controller: the GamePad (the default) or a Wii U Pro Controller.
+The reporter asked for it because a game can play differently with it (The
+Wind Waker HD offers both at its start); the owner accepted that as reason
+enough. The setting is the package's machine setting: two machines, both
+"WIIU", the GamePad's (the package's input, as before) and the Pro
+Controller's, whose input is the GamePad's buttons and sticks in the same
+order without Touch. The engine sends the same bits and axes either way, so
+the driver only chooses who gets them. A project made before has no value
+and opens as the GamePad, the machine it was.
+
+With the Pro Controller the GamePad stays connected (games expect it) and
+reads nothing held, the sticks at rest and no touch. The Pro Controller is
+upstream's ProController on the first Wii Remote channel, put into the
+InputManager at Init (waterbox/driver/cemu/gamepad.cpp); its sticks,
+triggers and Home come from the frame's controls instead of a host
+controller's mappings. Patch 0010 makes upstream's WPADRead and KPADRead
+take its buttons from chimera_pro_hold, each held button's flag in the data
+format the game asked for (what upstream's mapping loop gives), and makes
+KPADRead's button repeat count on the machine's clock instead of the host's.
+Home has no bit in the Pro Controller's format, as upstream gives it none;
+held, it is upstream's Home (the reconnect upstream reports for it).
+
+waterbox/make-patches.sh now lists patch 0009 (from issue 669) and 0010 in
+its series. Without that, a run of it would have put 0009's file into 0004,
+the patch that takes every file no other patch names.
+
+Tested: the new test input:pro in waterbox/run-gate.sh, with the new test
+program tests/homebrew/pro (it reads KPAD and VPAD): the GamePad test's
+presses with controller=pro reach the console from the Pro Controller, in
+its own bits, with the sticks as pressed and KPAD saying a Pro Controller
+(31); the GamePad reads nothing held. Not tried in a game.

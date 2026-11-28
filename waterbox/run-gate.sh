@@ -17,6 +17,7 @@ run="$root/build/native/driver/run-native"
 wbx="$root/build/wbx"
 frames_rpx="$root/build/homebrew/frames.rpx"
 pad_rpx="$root/build/homebrew/pad.rpx"
+pro_rpx="$root/build/homebrew/pro.rpx"
 fonts_rpx="$root/build/homebrew/fonts.rpx"
 draw_rpx="$root/build/homebrew/draw.rpx"
 readback_rpx="$root/build/homebrew/readback.rpx"
@@ -215,6 +216,30 @@ else
 		report "input:screens" PASS "TV alone and GamePad alone: $got"
 	else
 		report "input:screens" FAIL "got [$got] want [$want] $(tail -1 "$work/ig.err")"
+	fi
+fi
+
+# The Wii U Pro Controller (the controller setting's "pro", Chimera issue
+# 668): the pro program keeps what KPAD gave it on the first Wii Remote
+# channel and what VPAD gave it for the GamePad (tests/homebrew/pro). The
+# GamePad test's presses, with the controller set to pro: the console must
+# read them from the Pro Controller, in its own bits (Up 0x1, Left 0x2, ZR
+# 0x4, X 0x8, A 0x10, Y 0x20, B 0x40, ZL 0x80, R 0x200, Plus 0x400, Minus
+# 0x1000, L 0x2000, Down 0x4000, Right 0x8000, the sticks' clicks 0x10000 and
+# 0x20000; Home has no bit in this format, as upstream gives it none), with
+# the sticks as pressed (50, -100, 0, 100 hundredths); KPAD must say the
+# device is a Pro Controller (31) with no error, and the GamePad must read
+# nothing held at any of those frames.
+if [ "$have_native" = 0 ] || [ ! -f "$pro_rpx" ]; then
+	report "input:pro" SKIP "${why_native:-no $pro_rpx (waterbox/build-homebrew.sh)}"
+else
+	native ip "$pro_rpx" --frames 180 --every 30 --input "$input_script" --set controller=pro
+	got="$(mailbox "$work/ip.out" 30 3) $(mailbox "$work/ip.out" 60 3) $(mailbox "$work/ip.out" 90 3)/$(mailbox "$work/ip.out" 90 6) $(mailbox "$work/ip.out" 90 5) $(mailbox "$work/ip.out" 30 4)/$(mailbox "$work/ip.out" 60 4)/$(mailbox "$work/ip.out" 90 4) $(mailbox "$work/ip.out" 180 3)/$(mailbox "$work/ip.out" 180 6)"
+	want="$((0x1D29B)) $((0x22464)) 0/$((0x329C0064)) $((0x1F00)) 0/0/0 0/0"
+	if whole "$work/ip.out" 180 && [ "$got" = "$want" ]; then
+		report "input:pro" PASS "buttons and sticks reached the console from the Pro Controller, the GamePad untouched: $got"
+	else
+		report "input:pro" FAIL "read [$got] pressed [$want] $(tail -1 "$work/ip.err")"
 	fi
 fi
 

@@ -36,6 +36,14 @@ namespace chimera
 	bool InputWasRead();
 	void BeginFrameInput();
 
+	// The controller the console has (a setting, read at Init): the GamePad,
+	// or a Wii U Pro Controller beside a GamePad that lies untouched. Both take
+	// the same bits of FrameAdvance's mask and the same axes; the Pro
+	// Controller has no touch screen, so it has no Touch and no touch point.
+	enum class Controller { GamePad, Pro };
+	void SetController(Controller controller);
+	Controller GetController();
+
 	// What the picture shows: the TV above the GamePad, the TV alone, or the
 	// GamePad alone. A setting, read at Init.
 	enum class Screens { Both, TV, GamePad };

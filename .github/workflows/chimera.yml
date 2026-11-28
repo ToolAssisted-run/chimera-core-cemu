@@ -160,7 +160,7 @@ jobs:
           set -e
           grep -v '^miniBox:' gate.out
           [ "$rc" -eq 0 ]
-          for t in clock:repeats clock:stall clock:recompiler sandbox:native sandbox:recompiler input:gamepad input:screens \
+          for t in clock:repeats clock:stall clock:recompiler sandbox:native sandbox:recompiler input:gamepad input:screens input:pro \
                    sound:tv lag:counted input:sandbox fonts:standin formats:titles gx2:draw gx2:queries gx2:remade gx2:sandbox \
                    gx2:readback cpu:cores savedata:round profiles:shipped storage:defaults nus:refused keys:absent host:random \
                    picture:remade states:rerecord states:input states:session texts:names texts:chimera; do

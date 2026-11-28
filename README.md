@@ -45,6 +45,10 @@ GamePad's controls, the TV's sound, savestates in the same process and in
 another, and the state history (greenzone) kept across sessions. Its tests
 run on this repository's own Wii U test programs.
 
+The Controller setting chooses the GamePad (the default) or a Wii U Pro
+Controller, which has the GamePad's buttons and sticks and no touch screen;
+with it the GamePad stays connected and is not touched.
+
 One game has been tried, New Super Mario Bros. U: played from boot through
 the opening scene and the world map into its first level, on Linux with
 software OpenGL (Mesa's llvmpipe), and its history over that level sought

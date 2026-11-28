@@ -1,0 +1,62 @@
+diff --git a/src/input/emulated/WPADController.cpp b/src/input/emulated/WPADController.cpp
+index 2eae0f86..dfcc453a 100644
+--- a/src/input/emulated/WPADController.cpp
++++ b/src/input/emulated/WPADController.cpp
+@@ -5,6 +5,12 @@
+ #include "input/emulated/ProController.h"
+ #include "input/emulated/WiimoteController.h"
+ 
++#if defined(CHIMERA)
++// chimera: a Pro Controller's buttons are the frame's input
++// (waterbox/driver/cemu/gamepad.cpp)
++uint32 chimera_pro_hold(const WPADController& controller, WPADDataFormat format);
++#endif
++
+ WPADController::WPADController(size_t player_index, WPADDataFormat data_format)
+ 	: EmulatedController(player_index), m_data_format(data_format)
+ {
+@@ -68,6 +74,9 @@ uint32 WPADController::get_emulated_button_flag(WPADDataFormat format, uint32 id
+ void WPADController::WPADRead(WPADStatus_t* status)
+ {
+ 	controllers_update_states();
++#if defined(CHIMERA)
++	uint32 button = chimera_pro_hold(*this, m_data_format);
++#else
+ 	uint32 button = 0;
+ 	for (uint32 i = 1; i < get_highest_mapping_id(); ++i)
+ 	{
+@@ -77,6 +86,7 @@ void WPADController::WPADRead(WPADStatus_t* status)
+ 			button |= value;
+ 		}
+ 	}
++#endif
+ 
+ 	m_homebutton_down |= is_home_down();
+ 
+@@ -201,6 +211,9 @@ void WPADController::KPADRead(KPADStatus_t& status, const BtnRepeat& repeat)
+ 	}
+ 
+ 	controllers_update_states();
++#if defined(CHIMERA)
++	*hold |= chimera_pro_hold(*this, m_data_format);
++#else
+ 	for (uint32 i = 1; i < get_highest_mapping_id(); ++i)
+ 	{
+ 		if (is_mapping_down(i))
+@@ -209,11 +222,16 @@ void WPADController::KPADRead(KPADStatus_t& status, const BtnRepeat& repeat)
+ 			*hold |= value;
+ 		}
+ 	}
++#endif
+ 
+ 	m_homebutton_down |= is_home_down();
+ 	
+ 	// button repeat
++#if defined(CHIMERA)
++	const auto now = CEMU_STEADY_NOW(); // chimera: the machine's clock
++#else
+ 	const auto now = std::chrono::steady_clock::now();
++#endif
+ 	if (*hold != m_last_holdvalue)
+ 	{
+ 		m_last_hold_change = m_last_pulse = now;

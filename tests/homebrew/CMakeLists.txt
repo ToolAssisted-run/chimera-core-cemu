@@ -12,6 +12,10 @@ add_executable(pad pad/main.c)
 target_compile_options(pad PRIVATE -O2 -Wall)
 wut_create_rpx(pad)
 
+add_executable(pro pro/main.c)
+target_compile_options(pro PRIVATE -O2 -Wall)
+wut_create_rpx(pro)
+
 add_executable(fonts fonts/main.c)
 target_compile_options(fonts PRIVATE -O2 -Wall)
 wut_create_rpx(fonts)

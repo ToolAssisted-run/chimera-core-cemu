@@ -22,6 +22,8 @@ series='
 0006-chimera-the-picture-is-the-consoles|src/Cafe/HW/Latte/Core/LatteRenderTarget.cpp
 0007-chimera-the-renderer-made-again-on-a-new-context|src/Cafe/HW/Latte/Renderer/OpenGL/OpenGLRendererCore.cpp
 0008-chimera-the-gamepad-is-the-frames-input|src/Cafe/OS/libs/vpad/vpad.cpp src/Cafe/OS/libs/mic/mic.cpp
+0009-chimera-the-touch-screen-and-buttons-reach-imgui|src/imgui/imgui_extension.cpp
+0010-chimera-the-pro-controller-is-the-frames-input|src/input/emulated/WPADController.cpp
 '
 
 # new files are part of the difference
