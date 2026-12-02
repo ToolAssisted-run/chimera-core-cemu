@@ -2,7 +2,9 @@
  "_comment": [
   "The GamePad on the keyboard and the first pad: the face buttons where a Wii U GamePad has them",
   "(A right, B bottom), the D-pad on the arrows, the sticks on the pad's sticks, and the touch",
-  "screen under the mouse: its left button touches, where the pointer is on the picture."
+  "screen under the mouse: its left button touches, where the pointer is on the picture. A pad",
+  "reads its sticks' up as negative and the core takes up as positive, as a movie records it:",
+  "the sticks' up and down are multiplied by -1 (chimera#720)."
  ],
  "AllTrollers": {
   "Wii U GamePad": {
@@ -38,7 +40,7 @@
    },
    "P1 Left Stick Y": {
     "Value": "X1 LeftThumbY Axis",
-    "Mult": 1.0,
+    "Mult": -1.0,
     "Deadzone": 0.1
    },
    "P1 Right Stick X": {
@@ -48,7 +50,7 @@
    },
    "P1 Right Stick Y": {
     "Value": "X1 RightThumbY Axis",
-    "Mult": 1.0,
+    "Mult": -1.0,
     "Deadzone": 0.1
    },
    "P1 Touch X": {

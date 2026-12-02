@@ -1656,3 +1656,54 @@ program tests/homebrew/pro (it reads KPAD and VPAD): the GamePad test's
 presses with controller=pro reach the console from the Pro Controller, in
 its own bits, with the sticks as pressed and KPAD saying a Pro Controller
 (31); the GamePad reads nothing held. Not tried in a game.
+
+## A pad's sticks pushed up are up on the Wii U (2026-12-02, Chimera issue 720)
+
+The same fault as the Vita3K core's (Chimera issue 720): a gamepad's stick
+pushed up reached the GamePad as down, on both sticks. Chimera hands a core
+a gamepad's sticks as SDL reads them, with the y axis negative upwards. This
+core declares both sticks with up positive (waterbox.config) and hands them
+on that way (gamepad.cpp: the stick's y is the value over 32767, and Cemu's
+VPAD takes a positive y as up), but the default bindings multiplied both
+sticks' y by 1, so a pad pushed up recorded -32768, which is down. The owner
+decided to fix this core, the PSP core and the 3DS core together ("Fix all
+three", user-decided, 2026-12-02).
+
+**The change.** The default bindings of both sticks' y now multiply them by
+-1. The core itself is not changed: a movie made before plays exactly as it
+did, and a recorded value keeps its meaning, up positive, as the
+declaration says. An older movie made with a pad holds what the pad sent
+then, reversed, and still plays as recorded. Someone who saved their own
+binding for a stick's y keeps it (Chimera keeps a binding that differs from
+the package's), so it stays reversed until they press Flip Axis. A key
+bound to a stick's "positive" side now pushes it down, as Chimera applies
+the multiplier to keys too; none is bound by default.
+
+The Pro Controller (Chimera issue 668) gets the same bindings: the file
+binds only the controller named "Wii U GamePad", and for a controller with
+no section of its own Chimera takes the section that names most of its
+sticks (bindings.cpp, `parseAnalogBinds`), here the GamePad's. The Pro
+Controller declares its sticks with the same names and up positive too.
+
+**The test.** `waterbox/tests/check-pad-sticks.py` works out, as Chimera does
+(gamepads.cpp, bindings.cpp `analogValue`), what the default bindings make
+of each stick pushed all the way up, down, left and right, and checks that
+each lands on the declared side. The test script runs it as
+`input:pad-sticks`.
+
+**Measured.**
+
+- `check-pad-sticks.py` with the bindings as they were fails on both
+  sticks' y: pushed up they record -32768, pushed down 32764. With the
+  change, both sticks record up +32767, down -32764, left -32768 and right
+  +32764.
+- The test script: 5 tests pass, 0 fail, 34 skipped. The skipped ones
+  need the homebrew programs of tests/homebrew, which need devkitPro and
+  wut, not installed here (the owner's decision, 2026-12-02: the test
+  script and reading the code are enough for this change).
+- Chimera's package contract tests on the package: 25 tests pass, 0 fail.
+
+Not seen in a run: the console's side. It was read in the code
+(gamepad.cpp hands VPAD the stick's y over 32767, and past half way a
+positive y also sets the stick's Up bit, a negative one its Down bit). Not tested: a game played with a real gamepad, and the Pro
+Controller.

@@ -1005,6 +1005,17 @@ else
 	fi
 fi
 
+# A gamepad's sticks through the default bindings (chimera#720): Chimera hands
+# a core a pad's y axes negative upwards, as SDL reads them, and the core
+# takes its sticks with up positive, so each y binding multiplies by -1. The
+# check works the values out as Chimera does (tests/check-pad-sticks.py) for
+# each stick pushed up, down, left and right.
+if st_out="$(python3 -I "$here/tests/check-pad-sticks.py" "$here" 2>&1)"; then
+	report "input:pad-sticks" PASS "$st_out"
+else
+	report "input:pad-sticks" FAIL "$st_out"
+fi
+
 # The texts. Names are never translated or bent (Chimera's owner,
 # 2026-10-31): Cemu, Wii U, GamePad and the rest stay as written in all 26
 # language tables (waterbox/tests/check-names.py).
