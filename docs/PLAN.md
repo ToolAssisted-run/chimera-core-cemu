@@ -778,6 +778,15 @@ recompiler):
   (engine:history). Controls: frame 100 is another picture, and a history
   kept from a run with nothing pressed gives another machine, so the seek
   used the history's states rather than a replay from power-on.
+- That second control changed on 2026-12-03. Since Chimera 4682397a a
+  history is of one movie: one kept from another movie is dropped, with the
+  engine's line "[history] the stored states were dropped: they were made
+  from a different movie", and the seek replays the project's own movie. So
+  engine:history (and engine:nus) now check that the other movie's history
+  is dropped with that line and its seek still ends on the straight run's
+  MEM2, and that the run seeking into its own history says nothing of
+  dropping it. The old control failed in CI from the first run against a
+  Chimera with 4682397a (the run on 1d502d4).
 - Windows (GTX 1060), both CPU modes: a history kept by one Windows process
   and sought into by another, and the same history sought into on Linux,
   give Linux's straight MEM2 and picture at frame 150 (windows:history).

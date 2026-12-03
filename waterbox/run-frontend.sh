@@ -252,9 +252,11 @@ fi
 # another, as reopening a project does (chimera-run --history-out, then
 # --history-in --seek 150 --stop-at-seek), with the default settings (the
 # recompiler): the machine at frame 150 and its picture are the straight
-# run's. Controls: the straight run's frame 100 is another picture, and a
-# history kept from a run with nothing pressed, sought into the same way,
-# gives another machine - the history's states are what the seek used.
+# run's. Controls: the straight run's frame 100 is another picture, and the
+# run that seeks into its own history says nothing of dropping it. A history
+# kept from a run of another movie (nothing pressed), sought into the same
+# way, is dropped with a line saying so (Chimera 4682397a: a history is of
+# one movie), and the seek still lands on the straight run's machine.
 movie "$work/pad.input" $pf "$work/hist.movie"
 new_project hist "$hb/pad.rpx" "$work/hist.movie" '{"console_fonts": "standin", "mii_resource": "none"}'
 run_project hist h1 --frames $pf --history-out "$work/h1.hist"
@@ -271,10 +273,11 @@ pic_h3="$(python3 "$here/tests/picture.py" "$work/h3.tga" 2> /dev/null)"
 pic_h4="$(python3 "$here/tests/picture.py" "$work/h4.tga" 2> /dev/null)"
 if [ -s "$work/h1.hist" ] && [ "$(meta h2 status)" = OK ] && same_file "$work/h2.mem2" "$work/h3.mem2" &&
 	[ -n "$pic_h2" ] && [ "$pic_h2" = "$pic_h3" ] && [ "$pic_h4" != "$pic_h3" ] &&
-	[ -s "$work/h6.mem2" ] && ! cmp -s "$work/h6.mem2" "$work/h3.mem2"; then
-	report "engine:history" PASS "a history of $(wc -c < "$work/h1.hist") bytes kept by one process, sought into by another: frame 150 is the straight run's, MEM2 and picture; frame 100 is another picture; another run's history gives another machine"
+	! grep -q "stored states were dropped" "$work/h2.log" &&
+	grep -q "stored states were dropped: they were made from a different movie" "$work/h6.log" && same_file "$work/h6.mem2" "$work/h3.mem2"; then
+	report "engine:history" PASS "a history of $(wc -c < "$work/h1.hist") bytes kept by one process, sought into by another: frame 150 is the straight run's, MEM2 and picture; frame 100 is another picture; another movie's history is dropped with a line saying so, and its seek still ends on the straight run's machine"
 else
-	report "engine:history" FAIL "$(meta h2 status) $(meta h2 detail); MEM2 $(cmp "$work/h2.mem2" "$work/h3.mem2" 2>&1 | head -1); picture [$pic_h2] want [$pic_h3], frame 100 [$pic_h4]; other history $(cmp -s "$work/h6.mem2" "$work/h3.mem2" && echo the-same || echo differs)"
+	report "engine:history" FAIL "$(meta h2 status) $(meta h2 detail); MEM2 $(cmp "$work/h2.mem2" "$work/h3.mem2" 2>&1 | head -1); picture [$pic_h2] want [$pic_h3], frame 100 [$pic_h4]; own history dropped: $(grep -c "stored states were dropped" "$work/h2.log"); other movie's history dropped: $(grep -c "made from a different movie" "$work/h6.log"), its MEM2 $(cmp -s "$work/h6.mem2" "$work/h3.mem2" && echo the-same || echo differs)"
 fi
 
 # ---- a game in the NUS form through the engine (CEMU_NUS_GAME with its
@@ -317,11 +320,12 @@ else
 	pic_n3="$(python3 "$here/tests/picture.py" "$work/n3.tga" 2> /dev/null)"
 	pic_n4="$(python3 "$here/tests/picture.py" "$work/n4.tga" 2> /dev/null)"
 	if [ "$(meta n1 status)" = OK ] && same_file "$work/n1.mem2" "$work/wn.mem2" && same_file "$work/n3.mem2" "$work/n4.mem2" &&
-		[ -n "$pic_n3" ] && [ "$pic_n3" = "$pic_n4" ] && [ -s "$work/n6.mem2" ] && ! cmp -s "$work/n6.mem2" "$work/n4.mem2" &&
+		[ -n "$pic_n3" ] && [ "$pic_n3" = "$pic_n4" ] && ! grep -q "stored states were dropped" "$work/n3.log" &&
+		grep -q "stored states were dropped: they were made from a different movie" "$work/n6.log" && same_file "$work/n6.mem2" "$work/n4.mem2" &&
 		meta n7 detail | grep -q 'common key' && meta n8 detail | grep -q 'could not be read with the common key'; then
-		report "engine:nus" PASS "$(basename "$nus_game") with its add-on content: 600 frames leave the sandbox runner's MEM2; a history of $(wc -c < "$work/n2.hist") bytes sought into by another process (frame 650) is the straight run, MEM2 and picture, another run's history another machine; no key and a wrong key refused"
+		report "engine:nus" PASS "$(basename "$nus_game") with its add-on content: 600 frames leave the sandbox runner's MEM2; a history of $(wc -c < "$work/n2.hist") bytes sought into by another process (frame 650) is the straight run, MEM2 and picture, another movie's history dropped with a line saying so, its seek the straight run too; no key and a wrong key refused"
 	else
-		report "engine:nus" FAIL "run $(meta n1 status) $(meta n1 detail | cut -c1-80); MEM2 $(cmp "$work/n1.mem2" "$work/wn.mem2" 2>&1 | head -1); seek $(cmp "$work/n3.mem2" "$work/n4.mem2" 2>&1 | head -1) picture [$pic_n3] [$pic_n4]; other history $(cmp -s "$work/n6.mem2" "$work/n4.mem2" && echo the-same || echo differs); no key [$(meta n7 detail | cut -c1-60)] wrong key [$(meta n8 detail | cut -c1-60)]"
+		report "engine:nus" FAIL "run $(meta n1 status) $(meta n1 detail | cut -c1-80); MEM2 $(cmp "$work/n1.mem2" "$work/wn.mem2" 2>&1 | head -1); seek $(cmp "$work/n3.mem2" "$work/n4.mem2" 2>&1 | head -1) picture [$pic_n3] [$pic_n4]; own history dropped: $(grep -c "stored states were dropped" "$work/n3.log"); other movie's history dropped: $(grep -c "made from a different movie" "$work/n6.log"), its MEM2 $(cmp -s "$work/n6.mem2" "$work/n4.mem2" && echo the-same || echo differs); no key [$(meta n7 detail | cut -c1-60)] wrong key [$(meta n8 detail | cut -c1-60)]"
 	fi
 	rm -rf "$work/nus" "$work"/n*.mem2 "$work"/wn.mem2 "$work"/n*.hist
 fi

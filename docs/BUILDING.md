@@ -195,7 +195,8 @@ waterbox/run-frontend.sh --chimera-root <chimera checkout>
 - `engine:savedata`: Export Save Data's files, and a project's Save Data
   slot read at start;
 - `engine:history`: the state history kept by one process and sought into
-  by another, as reopening a project does;
+  by another, as reopening a project does; one kept from another movie is
+  dropped, as Chimera does since 4682397a;
 - `engine:readback`: the readback program through a project leaves the
   sandbox runner's memory;
 - `engine:mii`: the Mii resource as a project's firmware reaches the
