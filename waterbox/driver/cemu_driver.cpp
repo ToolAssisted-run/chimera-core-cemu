@@ -10,6 +10,11 @@
 #include "gl-bridge.h"
 #include "chimera_gpu.h"
 #include "chimera_graphicpacks.h"
+#ifdef CHIMERA_GUEST
+#include <emulibc.h>
+#else
+#define ECL_INVISIBLE
+#endif
 #include "chimera_input.h"
 #include "chimera_nus.h"
 #include "chimera_profiles.h"
@@ -53,7 +58,11 @@ namespace
 	bool s_log = false;
 	bool s_fakeOcclusion = false;
 	uint64_t s_frame = 0;
-	bool s_rendering = true;
+	// Chimera's drawing switch. Like the picture below, it is in no savestate
+	// (ECL_INVISIBLE): Chimera's Turbo seek runs frames without drawing them
+	// and stores states on the way, and those must be the same bytes as states
+	// stored on the same frames drawn.
+	ECL_INVISIBLE bool s_rendering = true;
 	// a frame ends this long after its vertical blank
 	constexpr uint64_t kFrameEndAfterVsync = chimera::vsched::kCoreClock / 500000; // 2 us
 
@@ -70,10 +79,19 @@ namespace
 	using PFN_ClearTexImage = void (*)(GLuint, GLint, GLenum, GLenum, const void*);
 
 	// The picture last presented, read back when asked. Not the console's
-	// memory, and no part of what the console can see.
+	// memory, and no part of what the console can see. It is only output, read
+	// back only on frames drawn, and a frame drawn reads all of it again from
+	// the presented textures, which are the GPU's and in no savestate either:
+	// so the picture, the rows it is read through and whether it is behind the
+	// presented one are in no savestate (ECL_INVISIBLE), and a state is the
+	// same bytes whether its frames were drawn or not. (Not alloc_invisible:
+	// the guest's C library says each such allocation on standard output, which
+	// is where the test runners write their lines.)
 	constexpr int kPictureMaxWidth = 1280, kPictureMaxHeight = 720 + chimera::kPadHeight;
+	ECL_INVISIBLE uint32_t s_pictureStore[kPictureMaxWidth * kPictureMaxHeight];
+	ECL_INVISIBLE uint32_t s_rows[chimera::kTvWidth * chimera::kTvHeight]; // one screen as GL gives it, bottom row first
 	uint32_t* s_picture = nullptr;
-	bool s_pictureStale = true;
+	ECL_INVISIBLE bool s_pictureStale = true;
 
 	// The windows Cemu would draw in, the TV's and the GamePad's: each a
 	// texture it draws into and a copy of what it last presented.
@@ -149,7 +167,11 @@ namespace
 			if (!screen.presentedFbo)
 				return false;
 			using namespace CemuGL;
-			static auto readPixels = (PFN_ReadPixels)chimera_gl_lookup("glReadPixels");
+			// looked up on the first frame drawn: kept where no state is, so
+			// whether one has been drawn yet is not in a state either
+			static PFN_ReadPixels readPixels ECL_INVISIBLE = nullptr;
+			if (!readPixels)
+				readPixels = (PFN_ReadPixels)chimera_gl_lookup("glReadPixels");
 			GLint prevRead = 0, prevPack = 0;
 			glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prevRead);
 			glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prevPack);
@@ -645,7 +667,7 @@ namespace chimera
 		PPCTimer_init();
 		s_canvas = new Canvas();
 		SetOpenGLCanvasCallbacks(s_canvas);
-		s_picture = new uint32_t[kPictureMaxWidth * kPictureMaxHeight];
+		s_picture = s_pictureStore;
 		for (int i = 0; i < kPictureMaxWidth * kPictureMaxHeight; i++)
 			s_picture[i] = 0xFF000000u; // black where no screen is
 
@@ -704,7 +726,7 @@ namespace chimera
 			return nullptr;
 		if (s_rendering && s_pictureStale && s_canvas && s_canvas->Current())
 		{
-			static uint32_t* rows = new uint32_t[kTvWidth * kTvHeight];
+			uint32_t* const rows = s_rows;
 			int w, h, padX, padY;
 			PictureSize(w, h);
 			GamePadArea(padX, padY);

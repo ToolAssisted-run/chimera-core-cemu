@@ -1716,3 +1716,37 @@ Not seen in a run: the console's side. It was read in the code
 (gamepad.cpp hands VPAD the stick's y over 32767, and past half way a
 positive y also sets the stick's Up bit, a negative one its Down bit). Not tested: a game played with a real gamepad, and the Pro
 Controller.
+
+## 2026-12-11: the picture is in no savestate (Chimera's turbo states check)
+
+Chimera's Turbo seek runs frames without drawing them
+(`SetRenderingEnabled(0)`) and stores states on the way, and TAStudio's
+state history check compares those states, byte for byte, with states
+stored on the same frames played normally. Chimera's check for this
+(`chimera-run --check-turbo-states`) named, on the published package
+(nightly 2026-12-04) and the frames program: the drawing switch
+(`s_rendering`), whether the picture is behind the one presented
+(`s_pictureStale`), the rows the picture is read through and the lookup of
+`glReadPixels` (both made on the first frame drawn), and 9,834,496 bytes of
+heap, the picture itself.
+
+All of it is only output: the picture is read back from the presented
+textures, which are the GPU's and in no state, only on frames drawn, and a
+frame drawn reads all of it again. It is now memory no state holds
+(`ECL_INVISIBLE`): the picture and its rows are arrays of their own, made
+with the core rather than on the first frame drawn. (Not `alloc_invisible`:
+the guest's C library says each such allocation on standard output, where
+the test runners write the lines the tests compare.) A state at frame 300
+of the frames program: 83,149,416 bytes before, 73,319,736 after.
+
+What is left when Chimera's check compares the two runs is not the
+picture. Every state load moves the GPU bridge's context id, and the
+renderer makes its GL objects again, so two runs that each start from a
+loaded state differ in the id the renderer keeps and in the names of its
+objects (88 bytes in 43 places), drawn or not. Measured with a copy of
+chimera-run that also compares two drawn runs: with this change, what
+differs between a drawn and an undrawn run is exactly what differs between
+two drawn runs, at frames 100 and 300; before it, the switch, the picture
+and the rows besides. So the check is not yet in the test script: it would
+fail on every run until Chimera's check tells the bridge's own differences
+apart (put to Chimera).
