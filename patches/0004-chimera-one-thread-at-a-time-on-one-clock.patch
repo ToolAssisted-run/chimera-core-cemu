@@ -445,10 +445,10 @@ index 078915c..86dce37 100644
  				break;
  			readbackInfo->waitStartTime = HighResolutionTimer().now().getTick();
 diff --git a/src/Cafe/HW/Latte/Core/LatteThread.cpp b/src/Cafe/HW/Latte/Core/LatteThread.cpp
-index 743ab67..8d5af16 100644
+index 743ab67..f435153 100644
 --- a/src/Cafe/HW/Latte/Core/LatteThread.cpp
 +++ b/src/Cafe/HW/Latte/Core/LatteThread.cpp
-@@ -104,6 +104,80 @@ bool LatteHandleOSScreen_DRC()
+@@ -104,6 +104,91 @@ bool LatteHandleOSScreen_DRC()
  	return true;
  }
  
@@ -459,11 +459,21 @@ index 743ab67..8d5af16 100644
 +void OpenGLRenderer_chimeraForgetContext();
 +void ImGui_ImplOpenGL3_DestroyDeviceObjects();
 +
-+// chimera: the context the renderer's objects were made in (0: none yet). It
-+// lives in the machine's memory, so a state remembers the context of the
-+// process that saved it, and a load in another one - or the new context the
-+// frontend gives after any load - is noticed.
++// chimera: the context the renderer's objects were made in. It is in no
++// savestate (the guest's invisible memory, miniBox's ECL_INVISIBLE): the
++// frontend gives a new context, with a new id, after every load, so a state
++// holding it was not the same bytes after two loads of one state, and
++// Chimera's turbo states check could not pass (Chimera's owner, 2026-12-11).
++// After a load it still holds the id from before the load, which is never the
++// new one; in a fresh process it holds that process's id, or 0 if its
++// renderer was never made. The renderer is made again either way.
++#if defined(CHIMERA_GUEST)
++__attribute__((section(".ldata.invis")))
++#endif
 +uint64 s_chimeraGpuContext = 0;
++// whether the renderer was made at all: this one IS in the state, so a state
++// loaded into a fresh process that never made its own still has it made again
++bool s_chimeraRendererMade = false;
 +
 +// The renderer made again on a new GPU context. Everything it holds - the
 +// textures, the shaders, the buffers, its own objects - is a cache of the
@@ -502,6 +512,7 @@ index 743ab67..8d5af16 100644
 +	WindowSystem::GetWindowPhysSize(w, h);
 +	g_renderer->renderTarget_setViewport(0, 0, w, h, 0.0f, 1.0f);
 +	s_chimeraGpuContext = chimera_gpu_context_id();
++	s_chimeraRendererMade = true;
 +}
 +
 +// Asked by the GPU wherever it may have been parked when a frame ended (its
@@ -509,7 +520,7 @@ index 743ab67..8d5af16 100644
 +void LatteThread_chimeraCheckContext()
 +{
 +	const uint64 live = chimera_gpu_context_id();
-+	if (live == 0 || s_chimeraGpuContext == 0 || live == s_chimeraGpuContext)
++	if (live == 0 || !s_chimeraRendererMade || live == s_chimeraGpuContext)
 +		return;
 +	LatteThread_chimeraRemakeRenderer();
 +}
@@ -529,17 +540,18 @@ index 743ab67..8d5af16 100644
  void LatteThread_HandleOSScreen()
  {
  	bool swapTV = LatteHandleOSScreen_TV();
-@@ -154,6 +228,9 @@ int Latte_ThreadEntry()
+@@ -154,6 +239,10 @@ int Latte_ThreadEntry()
  	}
  
  	sLatteThreadFinishedInit = true;
 +#if defined(CHIMERA)
 +	s_chimeraGpuContext = chimera_gpu_context_id();
++	s_chimeraRendererMade = true;
 +#endif
  
  	// register debug handler
  	if (cemuLog_isLoggingEnabled(LogType::OpenGLLogging))
-@@ -168,7 +245,7 @@ int Latte_ThreadEntry()
+@@ -168,7 +257,7 @@ int Latte_ThreadEntry()
  		g_renderer->DrawEmptyFrame(true);
  		g_renderer->DrawEmptyFrame(false);
  		g_renderer->CancelScreenshotRequest(); // keep the screenshot request queue empty
@@ -548,7 +560,7 @@ index 743ab67..8d5af16 100644
  	}
  
  	g_renderer->DrawEmptyFrame(true);
-@@ -201,8 +278,16 @@ int Latte_ThreadEntry()
+@@ -201,8 +290,16 @@ int Latte_ThreadEntry()
  	// wait until CPU has called GX2Init()
  	while (LatteGPUState.gx2InitCalled == 0)
  	{
@@ -565,7 +577,7 @@ index 743ab67..8d5af16 100644
  		LatteThread_HandleOSScreen();
  		if (Latte_GetStopSignal())
  			LatteThread_Exit();
-@@ -212,7 +297,7 @@ int Latte_ThreadEntry()
+@@ -212,7 +309,7 @@ int Latte_ThreadEntry()
  	return 0;
  }
  
@@ -574,7 +586,7 @@ index 743ab67..8d5af16 100644
  std::mutex sLatteThreadStateMutex;
  
  // initializes GPU thread which in turn also activates graphic packs
-@@ -223,8 +308,11 @@ void Latte_Start()
+@@ -223,8 +320,11 @@ void Latte_Start()
  	cemu_assert_debug(!sLatteThreadRunning);
  	sLatteThreadRunning = true;
  	sLatteThreadFinishedInit = false;

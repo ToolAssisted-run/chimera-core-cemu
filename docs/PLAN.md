@@ -1750,3 +1750,50 @@ two drawn runs, at frames 100 and 300; before it, the switch, the picture
 and the rows besides. So the check is not yet in the test script: it would
 fail on every run until Chimera's check tells the bridge's own differences
 apart (put to Chimera).
+
+## 2026-12-12: the GPU context id is in no savestate, and the test script checks Turbo states on the GPU
+
+After every load Chimera gives a core that draws on the card a new GL
+context, with a new id. Cemu kept that id in three places, each to see when
+a load has taken its GL objects away: the renderer's
+(`s_chimeraGpuContext`, `LatteThread.cpp`, patch 0004), the canvas's own
+objects' (a member of the driver's `Canvas`, on the heap) and the extension
+list's (`HostHasExtension`). Kept in a state, the id made two loads of one
+state store different bytes, so Chimera's turbo states check, which
+compares states stored after two loads, could not pass. Chimera's owner
+decided (2026-12-11) that every core that draws on the card keeps the id
+out of its states. All three are now in invisible memory (`ECL_INVISIBLE`;
+the canvas's is a variable of its own, `s_canvasContext`). After a load
+each still holds the id from before the load, which is never the new one,
+so the renderer, the canvas and the list are made again.
+
+One thing has to stay in the state: whether the renderer was made at all
+(`s_chimeraRendererMade`). The renderer is made again only once it exists,
+and the id alone used to say that (0: not yet). In a fresh process that
+loads a state before its own renderer is made the invisible id is 0, so
+without the flag the renderer was not made again and the state's names of
+GL objects were used in a context where they do not exist: `engine:states`
+(a state carried into another process) failed, its picture differing, until
+the flag was added.
+
+Measured with Chimera 99aae0d5 (whose bridge gives the same GL names after
+every load of one state) on llvmpipe (Mesa 25.2.8, software; no real card),
+the frames program, `chimera-run --gpu --check-turbo-states 100,300`:
+
+- the package from main: differs, 24 bytes in 3 places
+  (`HostHasExtension(char const*)::context`, `s_chimeraGpuContext`, and 8
+  bytes of heap, the canvas's id). On 2026-12-11, with the bridge before
+  Chimera 99aae0d5, it was 88 bytes in 43 places.
+- with this change: the same at both frames (states of 73,319,736 bytes,
+  as before); 4 runs of 300 frames in 18 to 20 seconds.
+
+So `run-frontend.sh` has a new test, `engine:turbo`: that check on the
+frames program's project, on the GPU as Chimera draws it, failing when a
+frame differs; the workflow requires it to pass. With main's package it
+fails, naming `HostHasExtension(char const*)::context`.
+
+The rewind against a straight run (Chimera's docs/porting-a-core.md), the
+frames program on the GPU, 300 frames: MEM2 and the picture after frame 300
+are the same in a straight run, with a state every 50 frames, with one
+rewind to frame 150, and from the state after frame 150 loaded in a fresh
+process.

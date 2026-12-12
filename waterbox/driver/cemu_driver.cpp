@@ -101,6 +101,14 @@ namespace
 		GLuint fbo = 0, color = 0, presentedFbo = 0, presented = 0;
 	};
 
+	// The context the canvas's own objects (the windows' stand-ins) were
+	// made in. In no savestate (ECL_INVISIBLE): Chimera gives a new context,
+	// with a new id, after every load, and a state holding it was not the
+	// same bytes after two loads of one state, so Chimera's turbo states
+	// check could not pass (Chimera's owner, 2026-12-11). After a load it
+	// still holds the old id, never the new one, so the change is still seen.
+	ECL_INVISIBLE uint64_t s_canvasContext = 0;
+
 	class Canvas : public OpenGLCanvasCallbacks
 	{
 	public:
@@ -136,14 +144,14 @@ namespace
 				}
 				screen->fbo = screen->color = screen->presentedFbo = screen->presented = 0;
 			}
-			m_context = chimera_gl_context_id();
+			s_canvasContext = chimera_gl_context_id();
 		}
 
 		// Is the presented picture this context's? (Not before the renderer
 		// was made again after a load.)
 		bool Current() const
 		{
-			return m_context == chimera_gl_context_id();
+			return s_canvasContext == chimera_gl_context_id();
 		}
 
 		// A present: each window's stand-in is copied aside (the renderer may
@@ -247,12 +255,11 @@ namespace
 				screen->fbo = MakeTarget(screen->color, screen->width, screen->height);
 				screen->presentedFbo = MakeTarget(screen->presented, screen->width, screen->height);
 			}
-			m_context = chimera_gl_context_id();
+			s_canvasContext = chimera_gl_context_id();
 		}
 
 		mutable Screen m_tv{chimera::kTvWidth, chimera::kTvHeight};
 		mutable Screen m_pad{chimera::kPadWidth, chimera::kPadHeight};
-		mutable uint64_t m_context = 0;
 		bool m_padCurrent = false;
 	};
 
@@ -284,7 +291,9 @@ namespace
 	// calls land on now (a state may come from a process on another card).
 	bool HostHasExtension(const char* extension)
 	{
-		static uint64_t context = 0;
+		// the context the list is of; in no savestate (ECL_INVISIBLE), as
+		// s_canvasContext above is, and for the same reason
+		static uint64_t context ECL_INVISIBLE = 0;
 		static std::vector<std::string> extensions;
 		if (context != chimera_gl_context_id())
 		{

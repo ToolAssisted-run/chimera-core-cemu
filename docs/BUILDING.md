@@ -175,6 +175,10 @@ waterbox/run-frontend.sh --chimera-root <chimera checkout>
 
 - `engine:program`: 300 frames of a project leave the runner's MEM2 and
   picture;
+- `engine:turbo`: Chimera's turbo states check (`--check-turbo-states`) on
+  that project, on the GPU: states at frames 100 and 300 are the same bytes
+  whether the frames before them were drawn or not, as Chimera's Turbo seek
+  runs them;
 - `window:program`: the same project opens in Chimera's window, run
   headless, and the machine a Lua script of the window seeks to, frame 300,
   is chimera-run's (needs the window built in the Chimera checkout and

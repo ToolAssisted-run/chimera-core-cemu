@@ -137,6 +137,20 @@ else
 	report "engine:program" FAIL "frames $(meta f1 frames) status $(meta f1 status) $(meta f1 detail); MEM2 $(cmp "$work/f1.mem2" "$work/w1.mem2" 2>&1 | head -1); picture engine [$pic_e] runner [$pic_w]"
 fi
 
+# ---- a Turbo seek's states are those of frames drawn: Chimera's turbo states
+# check plays the frames program drawn and not drawn (as a Turbo seek runs
+# it), each from the same loaded state, and compares the states at frames 100
+# and 300 byte for byte. On the GPU, as Chimera draws it (llvmpipe on a
+# runner): after every load Chimera gives the renderer a new context, and the
+# core keeps that context's id out of its states.
+capped "$runner" --project "$work/frames/frames.chimeraProject" "$package" --gpu --check-turbo-states 100,300 > "$work/turbo.log" 2>&1
+turbo_rc=$?
+if [ "$turbo_rc" = 0 ] && [ "$(grep -c ': the same' "$work/turbo.log")" = 2 ]; then
+	report "engine:turbo" PASS "states at frames 100 and 300 of the frames program are the same bytes drawn and not drawn, as a Turbo seek runs them"
+else
+	report "engine:turbo" FAIL "$(grep -m1 ': differs' "$work/turbo.log" | cut -c14-) $(grep -m1 '^turbo-states   ' "$work/turbo.log" | cut -c16-120)"
+fi
+
 # ---- the package in Chimera's window, run headless (Linux): the frames
 # program's project opens there - the window gives a core the GPU bridge only
 # for a renderer whose value ends in -hw, which the package's one renderer
