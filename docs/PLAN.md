@@ -48,6 +48,9 @@ renderer setting the window looks for; see below).
   The Windows recompiler crash is looked into first; if it is in miniBox's
   Windows fault handling of code made at run time, it goes to the owner as
   a miniBox question with the evidence, and miniBox is not changed here.
+  (2026-12-15: the declared default is now "default", the game's profile
+  decides, which is the recompiler for every game but six; see "CPU Mode
+  follows the game's profile" at the end.)
 - (user-decided, 2026-11-14) Graphic packs (chimera issue 585): "A Graphic
   Packs project slot: in the Cemu core, a project slot that takes zipped
   packs, applied at power-on and part of the machine, so a movie replays
@@ -494,7 +497,8 @@ system WIIU ("Wii U"); one controller, the Wii U GamePad, as player 1
 l r z Z + - H < > T, axis headers LX LY RX RY TX TY); the picture's room
 1280x1200 with the live size from the core; vsync 60000/1001; sound 48 kHz
 stereo; lag frames; memory domains MEM2 and MEM1 and the 4 GiB bus. Five
-settings: CPU Mode (recompiler, the default, or interpreter), Screens,
+settings: CPU Mode (recompiler, the default, or interpreter; since
+2026-12-15 a third choice, the game's profile decides, is the default), Screens,
 Console Language, Console Fonts and the console's clock at start (a date).
 Every text is a key of 26 tables (`waterbox/languages`, written by an AI
 model from the English, like Chimera's own; no speaker has read them).
@@ -828,7 +832,9 @@ into the data folder at boot), names in lower case as Cemu asks for them
 (one upstream file is named in upper case and is found on Windows only;
 its option is the default). So a title gets the same profile on every
 host, fixed by the core's build. The CPU mode a profile names is not used:
-the CPU Mode setting decides, as before.
+the CPU Mode setting decides, as before. (2026-12-15: with CPU Mode at its
+new default the profile's CPU mode is used; see "CPU Mode follows the
+game's profile" at the end.)
 
 **Measured** (profiles:shipped): `profiled.wua`, the frames program under
 the title id of Super Mario 3D World (USA), 00050000-10145C00, is started
@@ -1797,3 +1803,48 @@ frames program on the GPU, 300 frames: MEM2 and the picture after frame 300
 are the same in a straight run, with a state every 50 frames, with one
 rewind to frame 150, and from the state after frame 150 loaded in a fresh
 process.
+
+## CPU Mode follows the game's profile (user-decided, 2026-12-15: the recommended answer, accepted with the others)
+
+Chimera's rule since 2026-12-15 (Chimera's `docs/design-principles.md`, "A
+declared default must not override an emulator's own settings for a game"):
+where an emulator keeps settings of its own for some games, the core offers
+a value that pins nothing and makes it the declared default. Chimera hands
+the core every setting on every start, at its default when the project
+recorded none, so a default that pins a value overrides the emulator's own
+choice for every game.
+
+Here that was CPU Mode. Cemu's game profiles (`gameProfiles/default`, 236
+files at the pin) name a CPU mode for some games, and patch 0003 made
+`ActiveSettings::GetCPUMode` return the setting's value, so the declared
+default "recompiler" replaced it. Six profiles ask for the interpreter
+(`cpuMode = Singlecore-Interpreter`): Master Reboot (00050000-1016B200,
+-1016E800, -101E4200), Nihilumbra (00050000-10177500, -1016DA00) and 8Bit
+Hero (00050000-101F2800).
+
+Decided, the recommended answer: CPU Mode gets a first choice "default",
+labelled "As Cemu decides for the game", and it is the declared default.
+With it the driver takes the profile's mode: the interpreter where the
+profile names `Singlecore-Interpreter`, the recompiler everywhere else (a
+profile's `Multicore-Recompiler` or nothing means the recompiler here, as
+this core runs one CPU thread; Cemu's own "auto" depends on the host's core
+count, which a run that must be the same everywhere cannot). The profile is
+loaded before the recompiler is set up (`CafeSystem::PrepareForegroundTitle`),
+so the choice is made once, at start. "recompiler" and "interpreter" pin as
+before: a project that recorded "recompiler" keeps its machine. A project
+that recorded no CPU mode takes the new default, so the six titles above
+move to the interpreter, and their movies made before may not play back.
+
+The driver prints, once the title is up, the mode the machine got, read
+from it (`[driver] title 000500001016b200 runs with cpu mode interpreter`).
+Two tests prove it. `profiles:cpu` (`run-gate.sh`) runs the frames program
+under Master Reboot (USA)'s id (`interp.wua`, made by
+`build-test-titles.sh`) and under no profiled id, natively and in the
+sandbox: with the declared default the first runs on the interpreter, the
+same to the line as the interpreter chosen, and the second on the
+recompiler; the recompiler chosen still wins. `engine:profile`
+(`run-frontend.sh`) does it through Chimera: a project with no CPU mode
+runs `interp.wua` on the interpreter, one that recorded the recompiler runs
+it on the recompiler.
+
+None of the six games was run: none is among the test content.

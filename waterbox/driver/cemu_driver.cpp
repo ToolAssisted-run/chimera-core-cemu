@@ -21,6 +21,8 @@
 #include "chimera_savedata.h"
 
 #include "Cafe/CafeSystem.h"
+#include "Cafe/GameProfile/GameProfile.h"
+#include "Cafe/HW/Espresso/Recompiler/PPCRecompiler.h"
 #include "Cemu/Logging/CemuLogging.h"
 #include "Cafe/HW/MMU/MMU.h"
 #include "Cafe/HW/Espresso/PPCState.h"
@@ -54,6 +56,7 @@ std::atomic_bool g_isGPUInitFinished = false;
 namespace
 {
 	CPUMode s_cpuMode = CPUMode::SinglecoreInterpreter;
+	bool s_cpuFromProfile = false;
 	int64_t s_clockStart = 1495889068;
 	bool s_log = false;
 	bool s_fakeOcclusion = false;
@@ -338,9 +341,19 @@ bool chimera_fake_occlusion()
 	return s_fakeOcclusion;
 }
 
+// Cemu's own choice of CPU mode (ActiveSettings::GetCPUMode, which patch
+// 0003 sends here) reads the game's profile, and with no profile picks by
+// how many cores the host has. A project that chose a mode pins it. With
+// the setting's "default" the game's profile decides, as in Cemu, and every
+// game whose profile names no single-core interpreter gets the single-core
+// recompiler: one host thread whatever the host, so the run is the same on
+// every machine. Six of the profiles Cemu ships ask for the interpreter.
 CPUMode chimera_cpu_mode()
 {
-	return s_cpuMode;
+	if (!s_cpuFromProfile)
+		return s_cpuMode;
+	return g_current_game_profile->GetCPUMode() == CPUMode::SinglecoreInterpreter ?
+		CPUMode::SinglecoreInterpreter : CPUMode::SinglecoreRecompiler;
 }
 
 int64_t chimera_clock_start()
@@ -565,6 +578,7 @@ namespace chimera
 	std::string Boot(const BootOptions& options)
 	{
 		s_cpuMode = options.recompiler ? CPUMode::SinglecoreRecompiler : CPUMode::SinglecoreInterpreter;
+		s_cpuFromProfile = options.cpuFromProfile;
 		s_clockStart = options.clockStart;
 		s_log = options.log;
 		s_fakeOcclusion = options.fakeOcclusion;
@@ -696,6 +710,13 @@ namespace chimera
 			done = true;
 		});
 		vsched::RunUntil(vsched::kNever, [&]() { return done; });
+		// the CPU mode the machine got, read from the machine (the
+		// recompiler's tables are made only when it runs): with the
+		// setting's "default" it is the game profile's
+		if (error.empty())
+			fprintf(stderr, "[driver] title %016llx runs with cpu mode %s\n",
+				(unsigned long long)CafeSystem::GetForegroundTitleId(),
+				ppcRecompilerInstanceData ? "recompiler" : "interpreter");
 		return error;
 	}
 

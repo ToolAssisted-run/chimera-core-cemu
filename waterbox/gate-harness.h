@@ -5,7 +5,8 @@
  * usage: <runner> <program> --work <dir> [options]
  *   --frames N          frames to run (default 300)
  *   --every N           a line every N frames (default 60)
- *   --cpu M             interpreter (default) or recompiler
+ *   --cpu M             interpreter (the harness's default), recompiler, or
+ *                       default (the game's Cemu profile decides)
  *   --clock-start S     the console's calendar at power-on, seconds since 1970
  *   --input FILE        lines "F MASK [A0 A1 ...]": from frame F on, these
  *                       buttons held (the core's button order) and these axes
@@ -160,7 +161,7 @@ static int harness_parse(int argc, char **argv, struct harness_opts *o)
 		else { fprintf(stderr, "unknown argument %s\n", a); return 0; }
 	}
 	if (!o->program || !o->work) {
-		fprintf(stderr, "usage: %s <program> --work <dir> [--frames N] [--every N] [--cpu interpreter|recompiler]"
+		fprintf(stderr, "usage: %s <program> --work <dir> [--frames N] [--every N] [--cpu interpreter|recompiler|default]"
 			" [--clock-start S] [--input FILE] [--screenshot F=PATH]... [--rerecord] [--save-state FILE]"
 			" [--state FILE] [--dump-ram FILE] [--log] [--timeout S] [--dlc ZIP] [--key FILE] [--mii DIR] [--packs ZIP]...\n", argv[0]);
 		return 0;

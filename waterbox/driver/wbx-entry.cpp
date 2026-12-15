@@ -381,7 +381,11 @@ extern "C"
 			options.commonKey.assign(bytes.begin(), bytes.end());
 		}
 		char value[64];
-		if (wbx_setting_str("cpu_mode", value, sizeof value) < 0 || !strcmp(value, "recompiler"))
+		// "default": the game's profile decides (the declared default); a
+		// project that chose a mode pins it
+		if (wbx_setting_str("cpu_mode", value, sizeof value) < 0 || !strcmp(value, "default"))
+			options.cpuFromProfile = true;
+		else if (!strcmp(value, "recompiler"))
 			options.recompiler = true;
 		else if (!strcmp(value, "interpreter"))
 			options.recompiler = false;

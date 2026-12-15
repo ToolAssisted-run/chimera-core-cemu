@@ -467,6 +467,32 @@ else
 	report "engine:archive" FAIL "$(meta a1 status) $(meta a1 detail): record [$(mailbox_of "$work/a1.mem2")] want [$(mailbox_of "$work/wa.mem2")]"
 fi
 
+# ---- the CPU mode a game's Cemu profile names, through projects:
+# interp.wua is the frames program under the id of Master Reboot (USA), whose
+# profile asks for the interpreter. A project that names no CPU mode takes the
+# package's default, "default", and runs it on the interpreter: the sandbox
+# runner's MEM2 with the interpreter. A project that recorded "recompiler", as
+# every project made with the window before "default" was, still runs it on
+# the recompiler.
+if [ -f "$hb/interp.wua" ]; then
+	movie /dev/null 60 "$work/interp.movie"
+	new_project interp "$hb/interp.wua" "$work/interp.movie" '{"console_fonts": "standin", "mii_resource": "none"}'
+	run_project interp p1 --frames 60 --dump "MEM2=$work/p1.mem2"
+	new_project interprec "$hb/interp.wua" "$work/interp.movie" '{"cpu_mode": "recompiler", "console_fonts": "standin", "mii_resource": "none"}'
+	run_project interprec p2 --frames 60 --dump "MEM2=$work/p2.mem2"
+	run_wbx wp1 "$hb/interp.wua" --frames 60 --every 60 --cpu interpreter --dump-ram "$work/wp1.ram"
+	mem2_of "$work/wp1.ram" "$work/wp1.mem2" 2> /dev/null
+	mode_of() { grep -a -o 'runs with cpu mode [a-z]*' "$work/$1.log" | head -1 | sed 's/.* //'; }
+	if [ "$(meta p1 frames)" = 60 ] && [ "$(mode_of p1)" = interpreter ] && same_file "$work/p1.mem2" "$work/wp1.mem2" \
+		&& [ "$(meta p2 frames)" = 60 ] && [ "$(mode_of p2)" = recompiler ]; then
+		report "engine:profile" PASS "a project naming no CPU mode runs a title whose Cemu profile asks for the interpreter on it (MEM2 the sandbox runner's with the interpreter); one that recorded the recompiler on the recompiler"
+	else
+		report "engine:profile" FAIL "no mode named: $(meta p1 status) $(meta p1 detail) [$(mode_of p1)], MEM2 $(same_file "$work/p1.mem2" "$work/wp1.mem2" && echo same || echo different); recompiler recorded: $(meta p2 status) [$(mode_of p2)]"
+	fi
+else
+	report "engine:profile" SKIP "needs build/homebrew/interp.wua: run waterbox/build-test-titles.sh"
+fi
+
 # ---- save data through the engine: Export Save Data's files (chimera-run
 # --export-savedata) after 120 frames of the saves program, and a project
 # whose save data slot holds a zip of them reads them at start

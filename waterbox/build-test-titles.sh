@@ -91,6 +91,11 @@ make_title frames 00050000F1C3E000 WUP-N-CHMA
 # applies the profile it ships for that title (accurateShaderMul = false).
 # It holds nothing of that game.
 make_title frames 0005000010145C00 WUP-N-CHMC profiled
+# And interp.wua is the frames program under the id of Master Reboot (USA),
+# 00050000-1016B200, one of the six titles whose profile asks for the
+# interpreter (cpuMode = Singlecore-Interpreter). It holds nothing of that
+# game either.
+make_title frames 000500001016B200 WUP-N-CHMF interp
 title="$out/title-frames/00050000F1C3E000_v0"
 
 rm -f "$out/frames.wuhb"

@@ -13,6 +13,10 @@ namespace chimera
 	{
 		std::string game;         // the program (.rpx), as the C library opens it
 		bool recompiler = false;  // false: the interpreter
+		// the setting's "default": the CPU mode Cemu's profile for the game
+		// names (the interpreter for the few games whose profile asks for
+		// it), the recompiler for every other game; recompiler is not read
+		bool cpuFromProfile = false;
 		int64_t clockStart = 1495889068; // the console's calendar at power-on, seconds since 1970 (UTC)
 		bool log = false;         // Cemu's log on standard error
 		int consoleLanguage = 1;  // CafeConsoleLanguage: 1 is English

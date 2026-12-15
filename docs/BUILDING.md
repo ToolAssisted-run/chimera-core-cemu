@@ -67,7 +67,9 @@ waterbox/build-package.sh -m <miniBox> -j 4  # build/package/cemu.chimeraCore
   on its own is not given the console's storage), and `frames.rpx` into
   `frames.wuhb` with wut's `wuhbtool`; and `profiled.wua`, the frames
   program under a published title's id (00050000-10145C00), for the test
-  of Cemu's per-game profiles.
+  of Cemu's per-game profiles, and `interp.wua`, the same under the id of
+  Master Reboot (USA) (00050000-1016B200), whose profile asks for the
+  interpreter.
 - `fetch-devkitpro.sh` takes devkitPPC and wut from the `devkitpro/devkitppc`
   container image's layer (pinned by its digest) without a container tool.
   A devkitPro installation with devkitPPC and wut named by `DEVKITPRO` is
@@ -139,6 +141,11 @@ and need no game:
   same to the last byte of the console's memory;
 - `profiles:shipped`: Cemu's per-game profiles reach the machine (the
   frames program under a profiled title's id runs with that profile);
+- `profiles:cpu`: with CPU Mode at the package's declared default
+  ("default"), `interp.wua` runs on the interpreter (the lines of the
+  interpreter chosen) and `frames.wua`, which has no profile, on the
+  recompiler (the lines of the recompiler chosen); the recompiler chosen
+  still wins over the profile; the sandbox the same;
 - `host:random`: no object of the sandboxed core uses the host's random
   numbers (`std::random_device`);
 - `firmware:mii`: the console's Mii resource files reach the console byte
@@ -196,6 +203,9 @@ waterbox/run-frontend.sh --chimera-root <chimera checkout>
   holds Cemu's copies is refused (needs `CEMU_FONTS`, and for the console's
   own `CEMU_CONSOLE_FONTS`);
 - `engine:archive`: a .wua as a project's game;
+- `engine:profile`: a project that names no CPU mode runs `interp.wua` on
+  the interpreter, the sandbox runner's MEM2 with the interpreter; one that
+  recorded the recompiler runs it on the recompiler;
 - `engine:savedata`: Export Save Data's files, and a project's Save Data
   slot read at start;
 - `engine:history`: the state history kept by one process and sought into
@@ -250,14 +260,16 @@ build/wbx/run-wbx build/wbx/core.wbx build/homebrew/frames.rpx --work build/run-
 ```
 
 The options, the same for both, are listed at the top of
-`waterbox/gate-harness.h`: `--cpu recompiler`, `--input <file>` (lines
+`waterbox/gate-harness.h`: `--cpu recompiler` (or `--cpu default`, the
+game's profile decides), `--input <file>` (lines
 "frame mask axes...", the core's order), `--set <setting>=<value>`, `--log`
 (Cemu's log on standard error), `--dump-ram <file>` (the console's memory; two dumps are
 compared with `waterbox/tests/diff-ram.py`), and for the sandbox
 `--rerecord`, `--save-state` and `--state`. A game in the NUS form takes
 `--key <file>` (the common key) and `--dlc <zip>` (its add-on content);
-the harness's CPU mode is the interpreter unless `--cpu recompiler` says
-otherwise (a project's is the recompiler). Two settings no project shows
+the harness's CPU mode is the interpreter unless `--cpu` says otherwise (a
+new project's is "default": the game's profile decides, which is the
+recompiler for every game but six). Two settings no project shows
 are there for looking into a game: `--set log_types=<hex>` (Cemu's other
 log types, a mask of its LogType bits, with `--log`) and `--set
 stack_report=true` (how deep every stack has gone, every 600 frames).

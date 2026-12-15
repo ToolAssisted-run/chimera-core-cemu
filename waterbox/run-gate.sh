@@ -615,6 +615,50 @@ else
 	fi
 fi
 
+# The CPU mode a game's Cemu profile names (chimera#820's rule for every
+# core: what a person did not choose pins nothing). Six of the profiles Cemu
+# ships ask for the interpreter. Chimera hands the core every setting at its
+# default when the person chose nothing, so a default that pinned the
+# recompiler overrode those profiles. The setting's declared default, read
+# from the package, is "default": interp.wua (the frames program under the
+# id of Master Reboot (USA), whose profile asks for the interpreter) runs on
+# the interpreter with it, the same lines as with the interpreter chosen;
+# with the recompiler chosen it runs on the recompiler, as a project that
+# recorded "recompiler" does. frames.wua, a title with no profile, runs on
+# the recompiler with "default", the same lines as with the recompiler
+# chosen, which was the declared default before. The sandbox the same.
+if [ "$have_native" = 0 ]; then
+	report "profiles:cpu" SKIP "$why_native"
+elif [ ! -f "$root/build/homebrew/interp.wua" ] || [ ! -f "$frames_wua" ]; then
+	report "profiles:cpu" SKIP "needs build/homebrew/interp.wua and frames.wua: run waterbox/build-test-titles.sh"
+else
+	interp_wua="$root/build/homebrew/interp.wua"
+	declared="$(python3 -c 'import json, sys; print([s["default"] for s in json.load(open(sys.argv[1]))["settings"] if s["name"] == "cpu_mode"][0])' "$here/waterbox.config")"
+	cpu_of() { grep -a -o 'title [0-9a-f]* runs with cpu mode [a-z]*' "$1" | head -1 | sed 's/^title //; s/ runs with cpu mode / /'; }
+	native cd1 "$interp_wua" --frames 60 --every 30 --cpu "$declared"
+	native cd2 "$interp_wua" --frames 60 --every 30 --cpu interpreter
+	native cd3 "$interp_wua" --frames 60 --every 30 --cpu recompiler
+	native cd4 "$frames_wua" --frames 60 --every 30 --cpu "$declared"
+	native cd5 "$frames_wua" --frames 60 --every 30 --cpu recompiler
+	got="$(cpu_of "$work/cd1.err") / $(cpu_of "$work/cd3.err") / $(cpu_of "$work/cd4.err")"
+	want="000500001016b200 interpreter / 000500001016b200 recompiler / 00050000f1c3e000 recompiler"
+	same=""
+	whole "$work/cd1.out" 60 && cmp -s "$work/cd1.out" "$work/cd2.out" || same="$same; with the declared default the profiled title's lines are not the interpreter's"
+	whole "$work/cd4.out" 60 && cmp -s "$work/cd4.out" "$work/cd5.out" || same="$same; with the declared default a title with no profile has not the recompiler's lines"
+	sandboxed="not run"
+	if [ "$have_sandbox" = 1 ]; then
+		sandbox wcd1 "$interp_wua" --frames 60 --every 30 --cpu "$declared"
+		sandbox wcd4 "$frames_wua" --frames 60 --every 30 --cpu "$declared"
+		[ "$(cpu_of "$work/wcd1.err") / $(cpu_of "$work/wcd4.err")" = "000500001016b200 interpreter / 00050000f1c3e000 recompiler" ] \
+			&& cmp -s "$work/cd1.out" "$work/wcd1.out" && cmp -s "$work/cd4.out" "$work/wcd4.out" && sandboxed="the same" || sandboxed="different"
+	fi
+	if [ "$got" = "$want" ] && [ -z "$same" ] && { [ "$have_sandbox" = 0 ] || [ "$sandboxed" = "the same" ]; }; then
+		report "profiles:cpu" PASS "with the declared default ($declared) a title whose profile asks for the interpreter runs on it, a title with none on the recompiler, each the lines of that mode chosen; the recompiler chosen still wins; sandbox: $sandboxed"
+	else
+		report "profiles:cpu" FAIL "declared default $declared; got [$got] want [$want]$same; sandbox $sandboxed"
+	fi
+fi
+
 # The Mii Resource setting's default is none (owner, 2026-11-27, issue 667), so
 # a new project asks for no Mii files, and the four files are still required
 # when the setting is the console's. Read from the package's own config.
