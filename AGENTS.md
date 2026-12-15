@@ -75,6 +75,22 @@ names check (`waterbox/tests/check-names.py`) and Chimera's
   say SKIP without it, as they do in CI.
 - **A new test is seen to fail once** before it is trusted.
 - **Write in plain language.** `.md` files are ASCII.
-- **Commits**: `type(cemu): what changed`, a short body saying what changed,
-  why, and how it was tested with the numbers. Stage paths by name. No
-  amending, no force push.
+- **Commits**: `type(cemu): what changed`. The body opens with two lines
+  for the people who use Chimera, as Chimera's own `AGENTS.md` asks
+  (chimera#822):
+
+  ```
+  For TASers: <one or two plain sentences: what changes for someone making
+  a TAS, and why it matters>
+  Impact: <Update now | Worth updating | Minor | Internal>
+  ```
+
+  `Update now` is for a change without which a movie may desync or fail to
+  replay, work may be lost, or the core crashes; `Worth updating` for a fix
+  or a feature people will notice; `Minor` for a rare case or a small
+  polish; `Internal` when nothing changes for users. Begin the sentence
+  with a capital letter: this core's nightly release notes list it as
+  written, and a commit without both lines is listed under "Not
+  described". Then, shortly, what changed, why, and how it was tested, with
+  the numbers. A commit ends with its body: no `Co-Authored-By`, assistant
+  or session lines. Stage paths by name. No amending, no force push.
